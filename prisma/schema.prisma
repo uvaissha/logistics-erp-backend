@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id        String     @id @default(uuid())
+  name      String
+  users     User[]
+  shipments Shipment[]
+  invoices  Invoice[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model User {
+  id        String     @id @default(uuid())
+  email     String     @unique
+  password  String     
+  role      Role       @default(CUSTOMER)
+  
+  companyId String
+  company   Company    @relation(fields: [companyId], references: [id])
+  
+  shipments Shipment[] 
+  invoices  Invoice[]
+  
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+enum Role {
+  ADMIN
+  OPS
+  CUSTOMER
+}
+
+model Shipment {
+  id              String         @id @default(uuid())
+  trackingNumber  String         @unique
+  
+  companyId       String
+  company         Company        @relation(fields: [companyId], references: [id])
+  
+  customerId      String         
+  customer        User           @relation(fields: [customerId], references: [id])
+  
+  status          ShipmentStatus @default(CREATED)
+  
+  originPort      String
+  destinationPort String
+  finalDelivery   String         
+  
+  cargoDescription String
+  weightKg        Float?
+  volumeCbm       Float?
+  
+  etd             DateTime?      
+  eta             DateTime?      
+  
+  timeline        ShipmentEvent[] 
+  invoice         Invoice?
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+enum ShipmentStatus {
+  CREATED
+  BOOKED
+  IN_TRANSIT
+  AT_PORT
+  CLEARED
+  OUT_FOR_DELIVERY
+  DELIVERED
+}
+
+model ShipmentEvent {
+  id          String         @id @default(uuid())
+  shipmentId  String
+  shipment    Shipment       @relation(fields: [shipmentId], references: [id])
+  
+  status      ShipmentStatus
+  location    String?        
+  description String?        
+  
+  createdAt   DateTime       @default(now())
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  invoiceNo   String        @unique
+  amount      Float
+  currency    String        @default("USD")
+  status      InvoiceStatus @default(UNPAID)
+  
+  // Relations
+  shipmentId  String        @unique // One shipment has ONE invoice
+  shipment    Shipment      @relation(fields: [shipmentId], references: [id])
+  
+  customerId  String
+  customer    User          @relation(fields: [customerId], references: [id])
+  
+  companyId   String
+  company     Company       @relation(fields: [companyId], references: [id])
+  
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  OVERDUE
+}
